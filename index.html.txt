@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<!-- App 視角優化：禁止使用者縮放，讓體驗更像原生 App -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0B132B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>台灣科技鏈圖解</title>
+<!-- 動態載入 Manifest 的佔位符 -->
+<link rel="manifest" id="dynamic-manifest">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body {
+    background-color: #0B132B;
+    color: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    /* 防止手機瀏覽器產生橡皮筋滾動效果 */
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent; /* 移除手機點擊閃爍 */
+}
+.glass-card {
+    background-color: #1C2541;
+    border-radius: 1rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+    border: 1px solid #2A3B63;
+    padding: 1.25rem;
+    height: 100%;
+}
+.chart-container {
+    position: relative;
+    width: 100%;
+    /* 手機版適應全寬，桌面版限制最大寬度 */
+    max-width: 100%; 
+    margin-left: auto;
+    margin-right: auto;
+    height: 280px; /* 針對手機螢幕微調高度 */
+}
+@media (min-width: 768px) {
+    .chart-container { height: 350px; max-width: 600px; }
+}
+.accent-cyan { color: #00FFFF; }
+.accent-magenta { color: #FF00FF; }
+.accent-gold { color: #FFD700; }
+.accent-green { color: #00FF00; }
+.accent-orange { color: #FF4500; }
+.gradient-text {
+    background: linear-gradient(90deg, #00FFFF, #FF00FF);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+/* 隱藏原生捲軸讓介面更像 App */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0B132B; }
+::-webkit-scrollbar-thumb { background: #2A3B63; border-radius: 3px; }
+</style>
+<script>
+tailwind.config = {
+    theme: {
+        extend: {
+            colors: {
+                darkbase: '#0B132B', cardbase: '#1C2541',
+                cyan: '#00FFFF', magenta: '#FF00FF', gold: '#FFD700', neongreen: '#00FF00',
+            }
+        }
+    }
+}
+</script>
+</head>
+<body class="antialiased pb-20">
+
+<header class="pt-12 pb-8 px-4 text-center sticky top-0 bg-[#0B132B]/95 backdrop-blur-md z-50 border-b border-slate-800">
+    <h1 class="text-2xl md:text-4xl font-bold mb-2 gradient-text">台灣科技鏈圖解</h1>
+    <p class="text-xs md:text-sm text-slate-400 max-w-xl mx-auto">五大核心次產業深度剖析</p>
+    
+    <button id="globalTtsBtn" class="mt-4 mx-auto bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-cyan-700/50 rounded-full px-5 py-2 flex items-center justify-center space-x-2 transition-all shadow-lg active:scale-95">
+        <span class="text-lg">✨</span>
+        <span class="font-bold text-sm">聽取重點摘要</span>
+        <span id="ttsLoading" class="hidden w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin ml-2"></span>
+    </button>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+
+    <section class="glass-card md:col-span-2">
+        <div class="flex items-center mb-3">
+            <span class="text-2xl mr-2">🏭</span>
+            <h2 class="text-xl font-bold accent-cyan">晶圓代工族群</h2>
+        </div>
+        <div class="flex flex-col md:flex-row gap-6 items-center">
+            <div class="w-full md:w-1/2">
+                <div class="chart-container"><canvas id="foundryChart"></canvas></div>
+            </div>
+            <div class="w-full md:w-1/2 space-y-3">
+                <div class="bg-slate-800/80 p-3 rounded-lg border-l-4 border-cyan-400">
+                    <h3 class="font-bold text-base">2330 台積電</h3>
+                    <p class="text-xs text-slate-400 mt-1">全球霸主，掌握AI晶片代工命脈與CoWoS先進封裝。</p>
+                </div>
+                <div class="bg-slate-800/80 p-3 rounded-lg border-l-4 border-magenta-400">
+                    <h3 class="font-bold text-base">2303 聯電</h3>
+                    <p class="text-xs text-slate-400 mt-1">專注成熟與特殊製程，具高殖利率護城河。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="glass-card">
+        <div class="flex items-center mb-3">
+            <span class="text-2xl mr-2">🌡️</span>
+            <h2 class="text-xl font-bold accent-orange">散熱族群</h2>
+        </div>
+        <p class="text-slate-400 mb-4 text-xs">AI伺服器帶動水冷散熱(液冷)超級大週期。</p>
+        <div class="chart-container"><canvas id="coolingChart"></canvas></div>
+        <div class="mt-4 grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-800/50 p-2 rounded"><span class="font-bold text-cyan">3017 奇鋐</span></div>
+            <div class="bg-slate-800/50 p-2 rounded"><span class="font-bold text-magenta">3324 雙鴻</span></div>
+            <div class="bg-slate-800/50 p-2 rounded"><span class="font-bold text-gold">2421 建準</span></div>
+            <div class="bg-slate-800/50 p-2 rounded"><span class="font-bold text-green">3653 健策</span></div>
+        </div>
+    </section>
+
+    <section class="glass-card">
+        <div class="flex items-center mb-3">
+            <span class="text-2xl mr-2">💿</span>
+            <h2 class="text-xl font-bold accent-magenta">記憶體族群</h2>
+        </div>
+        <p class="text-slate-400 mb-4 text-xs">Edge AI 落地帶動容量升級與報價回溫。</p>
+        <div class="chart-container"><canvas id="memoryChart"></canvas></div>
+        <div class="mt-4 grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-800/50 p-2 rounded"><span class="font-bold text-cyan">2408 南亞科</span></div>
+            <div class="bg-slate-800/50 p-2 rounded"><span class="font-bold text-magenta">2344 華邦電</span></div>
+            <div class="bg-slate-800/50 p-2 rounded"><span class="font-bold text-gold">2337 旺宏</span></div>
+            <div class="bg-slate-800/50 p-2 rounded"><span class="font-bold text-green">8299 群聯</span></div>
+        </div>
+    </section>
+
+    <section class="glass-card md:col-span-2">
+        <div class="flex items-center mb-3">
+            <span class="text-2xl mr-2">🔬</span>
+            <h2 class="text-xl font-bold accent-green">設備族群 (台積大聯盟)</h2>
+        </div>
+        <div class="flex flex-col md:flex-row gap-6 items-center">
+            <div class="w-full md:w-1/2">
+                <div class="chart-container"><canvas id="capexChart"></canvas></div>
+            </div>
+            <div class="w-full md:w-1/2 grid grid-cols-2 gap-3 text-xs">
+                <div class="bg-slate-800/80 p-3 rounded-lg border-t-2 border-cyan-400">
+                    <span class="font-bold text-sm block mb-1">3131 弘塑</span><span class="text-slate-400">濕製程設備</span>
+                </div>
+                <div class="bg-slate-800/80 p-3 rounded-lg border-t-2 border-magenta-400">
+                    <span class="font-bold text-sm block mb-1">3583 辛耘</span><span class="text-slate-400">濕製程/再生晶圓</span>
+                </div>
+                <div class="bg-slate-800/80 p-3 rounded-lg border-t-2 border-yellow-400">
+                    <span class="font-bold text-sm block mb-1">6187 萬潤</span><span class="text-slate-400">點膠與AOI檢測</span>
+                </div>
+                <div class="bg-slate-800/80 p-3 rounded-lg border-t-2 border-green-400">
+                    <span class="font-bold text-sm block mb-1">1560 中砂</span><span class="text-slate-400">CMP鑽石碟耗材</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- App 專屬風格的 AI 顧問區塊 -->
+    <section class="glass-card md:col-span-2 border-t-4 border-t-cyan-400 mt-2 mb-8">
+        <div class="flex items-center mb-4">
+            <div class="bg-cyan-900/50 p-2 rounded-full mr-3 text-xl">🤖</div>
+            <h2 class="text-xl font-bold accent-cyan">AI 產業顧問</h2>
+        </div>
+        <p class="text-slate-400 mb-4 text-xs">輸入代號或輕觸下方標籤，取得 Gemini 結合即時搜尋的深度解析。</p>
+        
+        <!-- 水平滾動的快捷標籤 (適合手機操作) -->
+        <div class="flex overflow-x-auto pb-3 gap-2 hide-scrollbar -mx-1 px-1">
+            <button class="quick-query-btn flex-shrink-0 bg-slate-800 text-xs text-cyan-300 border border-slate-600 rounded-full px-4 py-2 active:scale-95 transition-transform">健策第一季財報</button>
+            <button class="quick-query-btn flex-shrink-0 bg-slate-800 text-xs text-magenta-300 border border-slate-600 rounded-full px-4 py-2 active:scale-95 transition-transform">台積電擴產影響</button>
+            <button class="quick-query-btn flex-shrink-0 bg-slate-800 text-xs text-gold-300 border border-slate-600 rounded-full px-4 py-2 active:scale-95 transition-transform">GB200水冷趨勢</button>
+        </div>
+
+        <div class="flex flex-col gap-3 mt-2">
+            <input type="text" id="aiQueryInput" placeholder="例如：2330、奇鋐..." class="w-full bg-slate-900 text-white text-sm border border-slate-700 rounded-lg px-4 py-3 focus:outline-none focus:border-cyan-400 appearance-none">
+            <button id="aiSubmitBtn" class="w-full bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-bold py-3 rounded-lg shadow-lg active:scale-95 transition-transform flex justify-center items-center">
+                開始分析
+            </button>
+        </div>
+        
+        <div id="aiResponseContainer" class="hidden mt-4 bg-[#0B132B] p-4 rounded-lg border border-slate-700/50">
+            <div id="aiLoading" class="hidden flex flex-col items-center justify-center space-y-2 py-4">
+                <div class="w-6 h-6 border-3 border-cyan-500 border-t-transparent rounded-full animate-spin"></div>
+                <p class="text-cyan-400 text-xs animate-pulse">分析數據中...</p>
+            </div>
+            <div id="aiResult" class="text-slate-300 text-sm leading-relaxed space-y-2"></div>
+        </div>
+    </section>
+
+</main>
+
+<style>
+/* 隱藏快捷標籤的捲軸，但保留滾動功能 */
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+
+<script>
+// --- 手機 App 專屬設定：PWA 產生器 ---
+// 這裡動態產生 manifest.json 與 Service Worker，讓第三方打包工具可以將此 HTML 辨識為標準 App
+(function initAppCapabilities() {
+    // 1. 動態生成 App Manifest
+    const manifest = {
+        "name": "台灣科技鏈圖解",
+        "short_name": "科技圖解",
+        "start_url": ".",
+        "display": "standalone", // 關鍵：指示以全螢幕 App 模式開啟
+        "background_color": "#0B132B",
+        "theme_color": "#0B132B",
+        "orientation": "portrait-primary", // 鎖定直式螢幕
+        "icons": [{
+            "src": "data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230B132B'/><text y='70' x='15' font-size='60'>📈</text></svg>",
+            "sizes": "192x192",
+            "type": "image/svg+xml"
+        }]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+    document.getElementById('dynamic-manifest').setAttribute('href', URL.createObjectURL(manifestBlob));
+
+    // 2. 關於 Service Worker (已移除報錯程式碼)
+    // 瀏覽器安全性限制不允許從 blob: URL 註冊 Service Worker。
+    // 當您使用 PWABuilder 或 WebIntoApp 打包成 App 時，工具會自動產生並注入正確的 sw.js 檔案，因此這裡不需要動態生成。
+})();
+
+document.addEventListener("DOMContentLoaded", function() {
+    
+    // --- Chart.js 核心與圖表渲染 ---
+    const wrapLabelStr = (text) => {
+        if (text.length <= 16) return text;
+        let result = [], current = "";
+        for(let i=0; i<text.length; i++) {
+            current += text[i];
+            if(current.length >= 10) { result.push(current); current = ""; } // 手機版縮短斷行字數
+        }
+        if(current.length > 0) result.push(current);
+        return result;
+    };
+
+    const tooltipConfigBase = {
+        callbacks: {
+            title: (tooltipItems) => Array.isArray(tooltipItems[0].chart.data.labels[tooltipItems[0].dataIndex]) ? tooltipItems[0].chart.data.labels[tooltipItems[0].dataIndex].join(' ') : tooltipItems[0].chart.data.labels[tooltipItems[0].dataIndex]
+        }
+    };
+
+    Chart.defaults.color = '#94A3B8';
+    Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, sans-serif";
+    Chart.defaults.font.size = 10; // 手機版預設縮小字體
+    const gridColor = 'rgba(255, 255, 255, 0.05)';
+
+    // 1. 晶圓代工 (Doughnut)
+    new Chart(document.getElementById('foundryChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['台積電', '聯電', '世界先進', '力積電'],
+            datasets: [{ data: [60, 20, 10, 10], backgroundColor: ['#00FFFF', '#FF00FF', '#FFD700', '#00FF00'], borderWidth: 0 }]
+        },
+        options: { maintainAspectRatio: false, cutout: '75%', plugins: { legend: { position: 'right', labels: { boxWidth: 10 } } } }
+    });
+
+    // 2. 散熱 (Radar)
+    new Chart(document.getElementById('coolingChart'), {
+        type: 'radar',
+        data: {
+            labels: [wrapLabelStr('液冷技術'), wrapLabelStr('AI營收佔比'), wrapLabelStr('毛利率'), wrapLabelStr('擴充速度'), wrapLabelStr('自製率')],
+            datasets: [
+                { label: '奇鋐', data: [9, 8, 8, 9, 9], borderColor: '#00FFFF', backgroundColor: 'rgba(0,255,255,0.2)', pointRadius: 2 },
+                { label: '雙鴻', data: [9, 9, 7, 8, 7], borderColor: '#FF00FF', backgroundColor: 'rgba(255,0,255,0.2)', pointRadius: 2 }
+            ]
+        },
+        options: { maintainAspectRatio: false, scales: { r: { angleLines: { color: gridColor }, grid: { color: gridColor }, pointLabels: { color: '#FFF' }, ticks: { display: false, max: 10 } } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } } }
+    });
+
+    // 3. 記憶體 (Bar)
+    new Chart(document.getElementById('memoryChart'), {
+        type: 'bar',
+        data: {
+            labels: ['南亞科', '華邦電', '旺宏', '群聯'],
+            datasets: [{ label: '復甦潛力', data: [65, 70, 60, 95], backgroundColor: ['#00FFFF', '#FF00FF', '#FFD700', '#00FF00'], borderRadius: 4 }]
+        },
+        options: { maintainAspectRatio: false, scales: { y: { grid: { color: gridColor } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } }
+    });
+
+    // 4. 資本支出 (Bar Y-axis)
+    new Chart(document.getElementById('capexChart'), {
+        type: 'bar', indexAxis: 'y',
+        data: {
+            labels: ['弘塑', '辛耘', '萬潤', '中砂'],
+            datasets: [{ label: '擴產受惠', data: [90, 85, 95, 80], backgroundColor: ['#00FFFF', '#FF00FF', '#FFD700', '#00FF00'], borderRadius: 4 }]
+        },
+        options: { maintainAspectRatio: false, scales: { x: { grid: { color: gridColor }, max: 100 }, y: { grid: { display: false } } }, plugins: { legend: { display: false } } }
+    });
+
+    // --- AI 與 TTS API 整合 (無更動，保留前版完美邏輯) ---
+    const apiKey = ""; 
+    const submitBtn = document.getElementById('aiSubmitBtn');
+    const queryInput = document.getElementById('aiQueryInput');
+    const responseContainer = document.getElementById('aiResponseContainer');
+    const loadingDiv = document.getElementById('aiLoading');
+    const resultDiv = document.getElementById('aiResult');
+    const globalTtsBtn = document.getElementById('globalTtsBtn');
+    const ttsLoading = document.getElementById('ttsLoading');
+    const quickQueryBtns = document.querySelectorAll('.quick-query-btn');
+
+    const formatMarkdown = (text) => text.replace(/\*\*(.*?)\*\*/g, '<strong class="text-cyan">$1</strong>').replace(/\*(.*?)\*/g, '<em class="text-slate-300">$1</em>').replace(/## (.*?)\n/g, '<h3 class="text-base font-bold text-magenta mt-3 mb-1">$1</h3>').replace(/# (.*?)\n/g, '<h2 class="text-lg font-bold text-gold mt-3 mb-1">$1</h2>').replace(/\n/g, '<br>');
+
+    const callGemini = async (prompt) => {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const delays = [1000, 2000, 4000, 8000, 16000];
+        const payload = { contents: [{ parts: [{ text: prompt }] }], systemInstruction: { parts: [{ text: "精通台灣股市與半導體的顧問。用繁體中文提供個股或產業的簡要深度分析，包含產業地位、近期動能、潛在風險。適合手機閱讀的簡短重點。" }] }, tools: [{ google_search: {} }] };
+        for (let i = 0; i < delays.length; i++) {
+            try {
+                const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!response.ok) throw new Error(`API Error ${response.status}`);
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "無法產生分析結果。";
+            } catch (error) { if (i === delays.length - 1) throw error; await new Promise(resolve => setTimeout(resolve, delays[i])); }
+        }
+    };
+
+    submitBtn.addEventListener('click', async () => {
+        const query = queryInput.value.trim();
+        if (!query) return;
+        
+        // 手機版：點擊送出後收起鍵盤
+        queryInput.blur();
+
+        responseContainer.classList.remove('hidden');
+        loadingDiv.classList.remove('hidden');
+        resultDiv.innerHTML = '';
+        submitBtn.disabled = true;
+        
+        // 自動捲動到結果區 (帶偏移量避免被 header 擋住)
+        setTimeout(() => {
+            const y = responseContainer.getBoundingClientRect().top + window.scrollY - 100;
+            window.scrollTo({top: y, behavior: 'smooth'});
+        }, 100);
+
+        try {
+            const resultText = await callGemini(`分析：${query}`);
+            resultDiv.innerHTML = formatMarkdown(resultText);
+        } catch (error) {
+            resultDiv.innerHTML = `<span class="text-red-400">連線錯誤，請稍後再試。</span>`;
+        } finally {
+            loadingDiv.classList.add('hidden');
+            submitBtn.disabled = false;
+        }
+    });
+
+    quickQueryBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            queryInput.value = btn.textContent;
+            submitBtn.click();
+        });
+    });
+
+    queryInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') submitBtn.click(); });
+
+    // --- TTS Logic ---
+    const base64ToArrayBuffer = (base64) => {
+        const binaryString = window.atob(base64);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+        return bytes.buffer;
+    };
+
+    const pcmToWav = (pcmData, sampleRate) => {
+        const numChannels = 1, bitsPerSample = 16;
+        const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+        const blockAlign = numChannels * (bitsPerSample / 8);
+        const dataSize = pcmData.byteLength; // 已修復：確保取得正確 byteLength
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+        const writeString = (offset, string) => { for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i)); };
+        
+        writeString(0, 'RIFF'); view.setUint32(4, 36 + dataSize, true);
+        writeString(8, 'WAVE'); writeString(12, 'fmt '); view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true); view.setUint32(28, byteRate, true);
+        view.setUint16(32, blockAlign, true); view.setUint16(34, bitsPerSample, true);
+        writeString(36, 'data'); view.setUint32(40, dataSize, true);
+        
+        const pcmView = new Uint8Array(pcmData);
+        for (let i = 0; i < pcmView.length; i++) view.setUint8(44 + i, pcmView[i]);
+        return buffer;
+    };
+
+    let currentAudio = null;
+    globalTtsBtn.addEventListener('click', async () => {
+        if (currentAudio && !currentAudio.paused) {
+            currentAudio.pause();
+            globalTtsBtn.classList.remove('text-magenta-400', 'border-magenta-700/50');
+            globalTtsBtn.querySelector('span:nth-child(2)').textContent = '聽取重點摘要';
+            return;
+        }
+
+        globalTtsBtn.disabled = true;
+        ttsLoading.classList.remove('hidden');
+
+        try {
+            const promptText = "簡短專業的語氣說：歡迎使用科技鏈圖解App版。目前台積電引領代工與先進封裝，帶動弘塑、辛耘設備廠爆發。AI伺服器需求讓奇鋐、雙鴻迎來散熱大週期。記憶體與載板族群則在谷底反彈，請關注後續動能！";
+            const payload = { contents: [{ parts: [{ text: promptText }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } } }, model: "gemini-2.5-flash-preview-tts" };
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (!response.ok) throw new Error("TTS API Error");
+            
+            const data = await response.json();
+            const inlineData = data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+            if (inlineData) {
+                const sampleRate = parseInt((inlineData.mimeType.match(/rate=(\d+)/) || [null, 24000])[1], 10);
+                const wavBuffer = pcmToWav(base64ToArrayBuffer(inlineData.data), sampleRate);
+                currentAudio = new Audio(URL.createObjectURL(new Blob([wavBuffer], { type: 'audio/wav' })));
+                currentAudio.onplay = () => {
+                    globalTtsBtn.disabled = false; ttsLoading.classList.add('hidden');
+                    globalTtsBtn.classList.add('text-magenta-400', 'border-magenta-700/50');
+                    globalTtsBtn.querySelector('span:nth-child(2)').textContent = '⏹️ 停止播報';
+                };
+                currentAudio.onended = () => {
+                    globalTtsBtn.classList.remove('text-magenta-400', 'border-magenta-700/50');
+                    globalTtsBtn.querySelector('span:nth-child(2)').textContent = '聽取重點摘要';
+                };
+                currentAudio.play();
+            }
+        } catch (error) {
+            console.error(error);
+            globalTtsBtn.disabled = false; ttsLoading.classList.add('hidden');
+        }
+    });
+});
+</script>
+</body>
+</html>
